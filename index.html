@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Meus podcasts</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0e7c86">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#f2f5f7;--card:#fff;--ink:#14202b;--mute:#5d6b78;--line:#dbe2e8;--acc:#0e7c86;--accink:#fff;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1820;--card:#17242e;--ink:#e8eef2;--mute:#92a2af;--line:#26363f;--acc:#4cc3cd;--accink:#06262a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1820;--card:#17242e;--ink:#e8eef2;--mute:#92a2af;--line:#26363f;--acc:#4cc3cd;--accink:#06262a;color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,Roboto,sans-serif;padding:16px 14px 190px}
+h1{font:700 26px/1.1 Georgia,'Times New Roman',serif;margin:4px 0 14px}
+.add{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:grid;gap:8px}
+input[type=text],input[type=search]{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;border:0;border-radius:10px;padding:11px 14px;background:var(--acc);color:var(--accink);font-weight:600;cursor:pointer}
+button.g{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#q{margin:14px 0 6px}
+details{margin:10px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+summary{padding:13px 14px;font:700 18px Georgia,serif;cursor:pointer;display:flex;justify-content:space-between;gap:8px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary small{font:400 13px system-ui,sans-serif;color:var(--mute);align-self:center}
+.ep{display:flex;gap:10px;align-items:center;padding:10px 14px;border-top:1px solid var(--line)}
+.ep.on{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.ep .t{flex:1;min-width:0;text-align:left;background:none;color:var(--ink);padding:0;font-weight:500;border-radius:0}
+.ep .t span{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.ep.done .t{color:var(--mute);text-decoration:line-through}
+.ep .m{background:none;color:var(--mute);padding:6px 10px;font-size:20px}
+.edit{padding:10px 14px;border-top:1px solid var(--line);display:grid;gap:8px}
+.edit div{display:flex;gap:8px}
+.empty{color:var(--mute);text-align:center;padding:30px 10px}
+#bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:grid;gap:6px}
+#bar b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bar .r{display:flex;justify-content:space-between;color:var(--mute);font-size:13px}
+#bar .c{display:flex;justify-content:space-between;gap:6px}
+#bar .c button{flex:1;padding:10px 4px}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.cv{width:44px;height:44px;border-radius:8px;object-fit:cover;background:var(--line);flex:none}
+span.cv{display:grid;place-items:center;font:700 18px Georgia,serif;color:var(--mute)}
+summary .h{display:flex;gap:10px;align-items:center;min-width:0}
+.cvb{padding:10px 14px 4px}
+#bar .p{display:flex;gap:10px;align-items:center;min-width:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>Meus podcasts</h1>
+<div class="add">
+  <input type="text" id="show" list="shows" placeholder="Nome do podcast (ex.: Nerdcast)">
+  <datalist id="shows"></datalist>
+  <button class="g" id="cvadd">Escolher capa do podcast (opcional)</button>
+  <input type="file" id="cfile" accept="image/*" hidden>
+  <button id="addb">Adicionar episódios do celular</button>
+  <input type="file" id="file" accept="audio/*" multiple hidden>
+</div>
+<input type="search" id="q" placeholder="Buscar episódio ou podcast">
+<div id="list"></div>
+
+<div id="bar">
+  <div class="p"><img class="cv" id="pc" alt="" hidden><b id="nt">Nenhum episódio tocando</b></div>
+  <input type="range" id="seek" min="0" max="100" value="0" step="1" aria-label="Posição">
+  <div class="r"><span id="tc">0:00</span><span id="td">0:00</span></div>
+  <div class="c">
+    <button class="g" id="b30">−30s</button>
+    <button id="pp">Tocar</button>
+    <button class="g" id="f30">+30s</button>
+    <button class="g" id="sp">1×</button>
+  </div>
+</div>
+<audio id="au" preload="metadata"></audio>
+
+<script>
+var $=function(s){return document.querySelector(s)};
+var db=null,eps=[],cur=null,url=null,openShows={},editing=null,lastSave=0,covers={},coverTarget=null;
+var au=$('#au'),speeds=[1,1.25,1.5,1.75,2,0.8],si=0;
+try{si=Math.max(0,speeds.indexOf(parseFloat(localStorage.getItem('pod-speed'))))}catch(e){}
+$('#sp').textContent=speeds[si]+'×';
+
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function fmt(s){s=Math.floor(s||0);var h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function mb(n){return(n/1048576).toFixed(1)+' MB'}
+function cv(n){return covers[n]?'<img class="cv" src="'+covers[n]+'" alt="">':'<span class="cv">'+esc(n.charAt(0).toUpperCase())+'</span>'}
+function showCover(){var pc=$('#pc');if(cur&&covers[cur.show]){pc.src=covers[cur.show];pc.hidden=false}else pc.hidden=true}
+function setCover(show,file){var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var s=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);c.toBlob(function(b){if(covers[show])URL.revokeObjectURL(covers[show]);covers[show]=URL.createObjectURL(b);save({id:'cover:'+show,cover:true,show:show,blob:b});render();showCover()},'image/jpeg',0.85)};im.src=u}
+
+function openDb(){return new Promise(function(res,rej){
+  try{var r=indexedDB.open('pod',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('eps',{keyPath:'id'})};
+  r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
+function tx(mode,fn){return new Promise(function(res,rej){
+  if(!db){res([]);return}
+  var t=db.transaction('eps',mode),o=fn(t.objectStore('eps'));
+  t.oncomplete=function(){res(o&&o.result)};t.onerror=function(){rej(t.error)}})}
+function save(e){return tx('readwrite',function(s){return s.put(e)}).catch(function(){})}
+
+function render(){
+  var q=$('#q').value.trim().toLowerCase(),g={};
+  eps.forEach(function(e){
+    if(q&&(e.title+' '+e.show).toLowerCase().indexOf(q)<0)return;
+    (g[e.show]=g[e.show]||[]).push(e)});
+  var names=Object.keys(g).sort(function(a,b){return a.localeCompare(b,'pt')});
+  $('#shows').innerHTML=Array.from(new Set(eps.map(function(e){return e.show}))).map(function(s){return'<option value="'+esc(s)+'">'}).join('');
+  if(!names.length){$('#list').innerHTML='<div class="empty">'+(eps.length?'Nada encontrado.':'Sua biblioteca está vazia. Escreva o nome do podcast e adicione os arquivos de áudio baixados.')+'</div>';return}
+  $('#list').innerHTML=names.map(function(n){
+    var list=g[n].sort(function(a,b){return a.title.localeCompare(b.title,'pt',{numeric:true})});
+    var left=list.filter(function(e){return!e.played}).length;
+    return'<details data-s="'+esc(n)+'"'+(openShows[n]||q?' open':'')+'><summary><span class="h">'+cv(n)+'<span>'+esc(n)+'</span></span><small>'+left+' de '+list.length+' não ouvidos</small></summary><div class="cvb"><button class="g" data-a="cover" data-s="'+esc(n)+'">Trocar capa</button></div>'+
+    list.map(function(e){
+      var pct=e.dur?Math.round(e.pos/e.dur*100):0;
+      var meta=mb(e.blob.size)+(e.played?' · ouvido':pct>0?' · '+pct+'%':'');
+      var row='<div class="ep'+(cur&&cur.id===e.id?' on':'')+(e.played?' done':'')+'"><button class="t" data-a="play" data-id="'+e.id+'">'+esc(e.title)+'<span>'+meta+'</span></button><button class="m" data-a="edit" data-id="'+e.id+'" aria-label="Editar">⋯</button></div>';
+      if(editing===e.id)row+='<div class="edit"><input type="text" id="et" value="'+esc(e.title)+'" aria-label="Título"><input type="text" id="es" list="shows" value="'+esc(e.show)+'" aria-label="Podcast"><div><button data-a="ok" data-id="'+e.id+'">Salvar</button><button class="g" data-a="pl" data-id="'+e.id+'">'+(e.played?'Marcar como não ouvido':'Marcar como ouvido')+'</button><button class="g" data-a="del" data-id="'+e.id+'">Apagar</button></div></div>';
+      return row}).join('')+'</details>'}).join('')}
+
+function find(id){return eps.filter(function(e){return e.id===id})[0]}
+
+function play(e){
+  if(url)URL.revokeObjectURL(url);
+  cur=e;url=URL.createObjectURL(e.blob);au.src=url;
+  au.onloadedmetadata=function(){if(e.pos>0&&e.pos<au.duration-5)au.currentTime=e.pos;e.dur=au.duration;au.playbackRate=speeds[si];au.play();save(e);ui()};
+  $('#nt').textContent=e.show+' — '+e.title;showCover();
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:e.title,artist:e.show,artwork:covers[e.show]?[{src:covers[e.show],sizes:'400x400',type:'image/jpeg'}]:[]});
+    navigator.mediaSession.setActionHandler('seekbackward',function(){au.currentTime-=30});
+    navigator.mediaSession.setActionHandler('seekforward',function(){au.currentTime+=30});
+    navigator.mediaSession.setActionHandler('play',function(){au.play()});
+    navigator.mediaSession.setActionHandler('pause',function(){au.pause()})}catch(x){}}
+  render()}
+
+function ui(){
+  $('#pp').textContent=au.paused?'Tocar':'Pausar';
+  $('#tc').textContent=fmt(au.currentTime);$('#td').textContent=fmt(au.duration);
+  $('#seek').max=Math.floor(au.duration||100);$('#seek').value=Math.floor(au.currentTime||0)}
+
+au.ontimeupdate=function(){ui();if(cur&&Date.now()-lastSave>4000){lastSave=Date.now();cur.pos=au.currentTime;save(cur)}};
+au.onplay=au.onpause=ui;
+au.onended=function(){
+  cur.played=true;cur.pos=0;save(cur);
+  var list=eps.filter(function(e){return e.show===cur.show}).sort(function(a,b){return a.title.localeCompare(b.title,'pt',{numeric:true})});
+  var nx=list[list.indexOf(cur)+1];
+  if(nx&&!nx.played)play(nx);else render()};
+
+$('#pp').onclick=function(){if(!cur)return;au.paused?au.play():au.pause()};
+$('#b30').onclick=function(){au.currentTime=Math.max(0,au.currentTime-30)};
+$('#f30').onclick=function(){au.currentTime+=30};
+$('#seek').oninput=function(){au.currentTime=+this.value};
+$('#sp').onclick=function(){si=(si+1)%speeds.length;au.playbackRate=speeds[si];this.textContent=speeds[si]+'×';try{localStorage.setItem('pod-speed',speeds[si])}catch(e){}};
+$('#q').oninput=render;
+$('#addb').onclick=function(){$('#file').click()};
+$('#cvadd').onclick=function(){var s=$('#show').value.trim();if(!s){$('#show').focus();return}coverTarget=s;$('#cfile').click()};
+$('#cfile').onchange=function(){if(this.files[0]&&coverTarget)setCover(coverTarget,this.files[0]);this.value=''};
+$('#file').onchange=function(){
+  var show=$('#show').value.trim()||'Sem podcast',files=Array.from(this.files),n=0;
+  files.forEach(function(f){
+    var e={id:Date.now()+'-'+(n++)+Math.random().toString(36).slice(2,6),show:show,title:f.name.replace(/\.[^.]+$/,''),blob:f,pos:0,dur:0,played:false};
+    eps.push(e);save(e)});
+  openShows[show]=true;this.value='';render()};
+
+$('#list').addEventListener('toggle',function(ev){var d=ev.target;if(d.dataset&&d.dataset.s)openShows[d.dataset.s]=d.open},true);
+$('#list').onclick=function(ev){
+  var b=ev.target.closest('button[data-a]');if(!b)return;
+  var a=b.dataset.a;if(a==='cover'){coverTarget=b.dataset.s;$('#cfile').click();return}var e=find(b.dataset.id);if(!e)return;
+  if(a==='play')play(e);
+  else if(a==='edit'){editing=editing===e.id?null:e.id;render()}
+  else if(a==='ok'){e.title=$('#et').value.trim()||e.title;e.show=$('#es').value.trim()||e.show;editing=null;openShows[e.show]=true;save(e);render()}
+  else if(a==='pl'){e.played=!e.played;if(e.played)e.pos=0;editing=null;save(e);render()}
+  else if(a==='del'){
+    if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Confirmar exclusão';return}
+    if(cur&&cur.id===e.id){au.pause();cur=null;$('#nt').textContent='Nenhum episódio tocando';$('#pc').hidden=true}
+    eps=eps.filter(function(x){return x!==e});editing=null;
+    tx('readwrite',function(s){return s.delete(e.id)}).catch(function(){});render()}};
+
+openDb().then(function(d){db=d;return tx('readonly',function(s){return s.getAll()})}).then(function(r){r=r||[];r.forEach(function(x){if(x.cover)covers[x.show]=URL.createObjectURL(x.blob);else eps.push(x)});render();try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}}).catch(function(){render()});
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+</script>
+</body>
+</html>
